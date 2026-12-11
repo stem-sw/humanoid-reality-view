@@ -1,0 +1,9 @@
+{
+  "capture_wall_s": 1.112399365985766,
+  "reconstruction_wall_s": 12.608205533004366,
+  "total_wall_s": 13.720604898990132,
+  "mapping_summary": "87 pairs, 1533579 observations, 317836 splats, 12.481s",
+  "sha256": "218415e2d07b780df65e3006105ad4c2fff608f93fc075501e48f2e5e81bad6f",
+  "rgb_only_map_reproduced": true,
+  "forbidden_simulator_depth_during_capture_and_evaluation": true
+}

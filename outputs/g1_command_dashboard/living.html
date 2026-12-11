@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>거실 보행 · G1 Reality View</title>
+<style>
+:root{color-scheme:dark;--bg:#111715;--card:#1b2420;--line:#34443b;--ink:#eff5ee;--muted:#aebcaf;--accent:#b9e6ab}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Malgun Gothic",sans-serif}main{max-width:1160px;margin:auto;padding:28px clamp(12px,4vw,54px)}header,.row,.controls,.readings{display:flex;align-items:center;justify-content:space-between;gap:14px}header{padding-bottom:18px}h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1px;line-height:1.35;margin:0}header span,small{color:var(--muted)}.viewer{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}.screen{aspect-ratio:16/9;background:#26332d;touch-action:none;cursor:grab;position:relative}.screen:active{cursor:grabbing}.screen canvas{width:100%;height:100%;display:block;pointer-events:none}.controls{padding:13px 16px;flex-wrap:wrap}.row{justify-content:flex-start;gap:7px;flex-wrap:wrap}button{background:#233029;color:var(--ink);border:1px solid #425448;border-radius:7px;padding:8px 12px;font:inherit;cursor:pointer}button:hover{border-color:var(--accent)}button:focus-visible,.screen:focus-visible{outline:2px solid var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:#17321c;font-weight:700}.readings{border-top:1px solid var(--line);padding:10px 17px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;flex-wrap:wrap}.readings strong{color:var(--ink)}#notice{min-height:1.4em;color:#ffbdae}small{display:block;margin-top:10px}@media(max-width:650px){main{padding-top:15px}.controls,.readings{padding:10px}.controls .row{gap:5px}button{padding:7px 9px}}
+.rig{margin-top:20px}.rig h2{font-size:20px;margin:0}.rig header{padding:0 0 9px;flex-wrap:wrap}.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.tiles figure{margin:0;border-radius:8px;border:1px solid var(--line);background:var(--card);overflow:hidden}.tiles canvas{display:block;width:100%;height:auto;background:#26332d}.tiles .detected{border-color:#91cda9}.tiles .detected figcaption:after{content:"카트";float:right;color:#b9e6ab}.tiles figcaption{padding:4px 9px;color:var(--ink);font-size:14px}@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.workspace{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(255px,1fr);gap:12px;align-items:start}.map-card{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px}.map-card h2{font-size:18px;margin:0 0 4px}.map-card canvas{width:100%;height:auto;display:block;cursor:crosshair;border-radius:5px}.map-card p{margin:5px 0;color:var(--muted);font-size:13px}.map-card #mapStatus{color:#e9dfbd;min-height:1.5em;margin-bottom:0}@media(max-width:850px){.workspace{grid-template-columns:1fr}.map-card canvas{max-width:520px;margin:auto}}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}.orbit-keys{position:absolute;right:10px;bottom:10px;display:flex;gap:4px}.orbit-keys[hidden]{display:none}.orbit-keys button{background:#17251fe8;color:white;padding:4px 10px;font-size:14px}
+@media(min-width:1400px) and (min-aspect-ratio:3/2){main{max-width:min(1680px,148vh);padding:15px 24px 4px}main>header{padding-bottom:10px}.tiles{grid-template-columns:repeat(8,minmax(0,1fr))}.rig{margin-top:10px}.workspace{grid-template-columns:minmax(0,2fr) minmax(265px,1fr)}}
+</style>
+</head>
+<body><main><header><h1>거실 보행 · Reality View</h1><span id="controller">Unitree G1</span></header>
+<div class="workspace"><section class="viewer"><div class="screen" id="screen" tabindex="0" aria-label="거실 자유 시점. 드래그 또는 방향키로 회전"><canvas id="frame" width="768" height="432" role="img" aria-label="거실을 걷는 G1과 이동 카트의 리얼리티 뷰"></canvas><div class="orbit-keys" id="orbitKeys" hidden><button data-turn="-40" aria-label="조감도 왼쪽 회전">↶ 왼쪽</button><button data-turn="40" aria-label="조감도 오른쪽 회전">오른쪽 ↷</button><button data-turn="360" aria-label="로봇 주위 한 바퀴 회전">한 바퀴 ↻</button></div></div>
+<div class="controls"><div class="row"><button id="play" class="primary" disabled>보행 시작</button><button id="reset">처음으로</button><label><input type="checkbox" id="floorTexture" checked disabled> 바닥 텍스처</label></div>
+<div class="row" aria-label="카메라 시점"><button data-cam="follow">따라보기</button><button data-cam="side">옆에서</button><button data-cam="top">위에서</button><button data-cam="bird">조감도</button></div></div>
+<div class="readings"><strong id="state" role="status">연결 중</strong><span>출발점에서 <b id="distance">—</b> m</span><span>시뮬레이션 <b id="elapsed">—</b> 초</span></div></section>
+<section class="map-card"><h2>거실 지도</h2><p>밝은 바닥을 누르면 그곳까지 걸어가.</p><canvas id="floorMap" width="690" height="544" aria-label="목적지를 선택하는 거실 평면도"></canvas><p>▲ G1　◎ 목적지　┈ 예정 경로</p><p id="mapStatus" role="status"></p></section></div>
+<small>드래그로 회전 · 휠로 확대 및 축소 · 방향키로 시점 이동</small><section class="rig"><header><h2>G1 머리 카메라 · 8방향</h2><span id="tracking"></span></header><div class="tiles" id="tiles"></div></section><div id="notice" role="status"></div></main>
+<script>
+const $=id=>document.getElementById(id);
+const presets={bird:[-145,53,3.95,0,-.29],follow:[-78,25,3.8,0,-.24],side:[-116,25,2.6,0,0],top:[-85,76,3.6,0,0]};
+let bird=false,turnAnimation=0;
+let pose=[...presets.follow],mode='loading',stamp=-1,drag=null,initialized=false;
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+async function post(action,body={}){try{let r=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('명령을 보낼 수 없어요.');}catch(e){$('notice').textContent=e.message}}
+let sendingView=false,viewPending=false;
+async function view(){
+ viewPending=true;
+ if(sendingView)return;
+ sendingView=true;
+ try{while(viewPending){viewPending=false;await post('view',{pose:[...pose],bird_view:bird})}}
+ finally{sendingView=false}
+}
+$('play').onclick=()=>post(mode==='walking'?'stop':'walk');
+$('floorTexture').onchange=e=>post('floor_texture',{enabled:e.target.checked});
+function birdMode(on){
+ bird=on;$('orbitKeys').hidden=!on;
+ document.querySelector('[data-cam="bird"]').setAttribute('aria-pressed',String(on));
+}
+$('reset').onclick=()=>{cancelAnimationFrame(turnAnimation);birdMode(false);pose=[...presets.follow];post('reset')};
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{
+ cancelAnimationFrame(turnAnimation);birdMode(b.dataset.cam==='bird');pose=[...presets[b.dataset.cam]];view()
+});
+document.querySelectorAll('[data-turn]').forEach(b=>{
+ b.onpointerdown=e=>e.stopPropagation();
+ b.onclick=()=>{
+  cancelAnimationFrame(turnAnimation);
+  const start=performance.now(),yaw=pose[0],angle=Number(b.dataset.turn);
+  const duration=angle===360?8000:420;
+  function turn(now){
+   const t=clamp((now-start)/duration,0,1);pose[0]=yaw+angle*t*t*(3-2*t);view();
+   if(t<1)turnAnimation=requestAnimationFrame(turn)
+  }
+  turnAnimation=requestAnimationFrame(turn)
+ }
+});
+const screen=$('screen');
+screen.onpointerdown=e=>{cancelAnimationFrame(turnAnimation);screen.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];screen.focus()};
+screen.onpointermove=e=>{if(!drag)return;pose[0]-=.38*(e.clientX-drag[0]);if(!bird)pose[1]=clamp(pose[1]+.28*(e.clientY-drag[1]),2,85);drag=[e.clientX,e.clientY];view()};
+screen.onpointerup=screen.onpointercancel=()=>drag=null;
+screen.onwheel=e=>{e.preventDefault();pose[2]=clamp(pose[2]*Math.exp(clamp(e.deltaY,-150,150)*.002),1.3,4.2);view()};
+screen.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();cancelAnimationFrame(turnAnimation);if(e.key==='ArrowLeft')pose[0]-=8;if(e.key==='ArrowRight')pose[0]+=8;if(!bird&&e.key==='ArrowUp')pose[1]=clamp(pose[1]+5,2,85);if(!bird&&e.key==='ArrowDown')pose[1]=clamp(pose[1]-5,2,85);view()};
+const states={idle:'준비됨',walking:'보행 중',paused:'일시정지',done:'도착',error:'보행 중단'};
+const directions=['정면','왼쪽 앞','왼쪽','왼쪽 뒤','후면','오른쪽 뒤','오른쪽','오른쪽 앞'];
+const cameras=directions.map(label=>{
+ const tile=document.createElement('figure'), caption=document.createElement('figcaption'), canvas=document.createElement('canvas');
+ canvas.width=336;canvas.height=224;canvas.setAttribute('aria-label',label+' RGB 영상');canvas.setAttribute('role','img');
+ caption.textContent=label;tile.append(canvas,caption);$('tiles').append(tile);return canvas.getContext('2d');
+});
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function streamOrbit(){
+ let seq=-1;
+ for(;;){
+  if(document.hidden){await wait(150);continue}
+  try{
+   const response=await fetch('/frame/orbit?after='+seq,{cache:'no-store'});
+   if(response.status===204)continue;
+   if(!response.ok)throw Error();
+   const bitmap=await createImageBitmap(await response.blob());
+   $('frame').getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+   seq=Number(response.headers.get('X-View-Sequence'));
+  }catch(e){await wait(250)}
+ }
+}
+streamOrbit();
+async function drawFrames(){
+ const response=await fetch('/frame/ring',{cache:'no-store'});if(!response.ok)throw Error();
+ const mask=Number(response.headers.get('X-Cart-Mask'));
+ const ring=await createImageBitmap(await response.blob());
+ cameras.forEach((ctx,i)=>{
+  ctx.drawImage(ring,(i%4)*336,Math.floor(i/4)*224,336,224,0,0,336,224);
+  ctx.canvas.parentElement.classList.toggle('detected',Boolean(mask & (1<<i)));
+ });
+ const count=document.querySelectorAll('.tiles .detected').length;
+ $('tracking').textContent=count?'카트 감지 · '+count+'대':'카트 탐색 중';
+ ring.close();
+}
+let floor=null;
+const map=$('floorMap'), pen=map.getContext('2d');
+function drawMap(s){
+ if(!floor)return;
+ const [left,bottom,right,top]=floor.bounds,scale=map.width/(right-left),sy=map.height/(top-bottom);
+ const px=x=>(x-left)*scale, py=y=>(top-y)*sy;
+ const rect=(box,pad,color)=>{const [x,y,u,v]=box;pen.fillStyle=color;pen.fillRect(px(x-pad),py(v+pad),(u-x+2*pad)*scale,(v-y+2*pad)*sy)};
+ const point=(p,r,color)=>{pen.fillStyle=color;pen.beginPath();pen.arc(px(p[0]),py(p[1]),r,0,Math.PI*2);pen.fill()};
+ pen.fillStyle='#46544e';pen.fillRect(0,0,map.width,map.height);
+ rect(floor.bounds,-floor.margin,'#cbd2bc');
+ for(const [,box] of floor.fixtures)rect(box,floor.margin,'#78857a');
+ for(const [label,box] of floor.fixtures){
+  rect(box,0,label==='카트 통로'?'#4b6c66':'#4b574e');
+  pen.font='21'+'px system-ui';pen.fillStyle='#f2f4ed';pen.textAlign='center';
+  pen.fillText(label,px((box[0]+box[2])/2),py((box[1]+box[3])/2)+6);
+ }
+ if(s.goal){
+  pen.strokeStyle='#245ea1';pen.lineWidth=4;pen.setLineDash([8,6]);pen.beginPath();pen.moveTo(px(s.xy[0]),py(s.xy[1]));
+  for(const [x,y] of s.route)pen.lineTo(px(x),py(y));pen.stroke();pen.setLineDash([]);
+  point(s.goal,11,'#fff');point(s.goal,8,'#245ea1');point(s.goal,3,'#fff');
+ }
+ pen.save();pen.translate(px(s.xy[0]),py(s.xy[1]));pen.rotate(-s.yaw);pen.beginPath();pen.moveTo(14,0);pen.lineTo(-9,-8);pen.lineTo(-7,0);pen.lineTo(-9,8);pen.closePath();pen.fillStyle='#143826';pen.fill();pen.strokeStyle='white';pen.lineWidth=2;pen.stroke();pen.restore();
+ $('mapStatus').textContent=s.nav_message||(s.goal?'목표까지 '+Math.hypot(s.goal[0]-s.xy[0],s.goal[1]-s.xy[1]).toFixed(2)+' m':'');
+}
+map.onclick=e=>{
+ if(!floor||mode==='loading')return;
+ const r=map.getBoundingClientRect(),[left,bottom,right,top]=floor.bounds;
+ post('goal',{xy:[left+(e.clientX-r.left)/r.width*(right-left),top-(e.clientY-r.top)/r.height*(top-bottom)]});
+};
+async function poll(){try{const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error();const s=await r.json();if(s.scene!=='living')throw Error();mode=s.mode;
+const providers=Object.values(s.sonic_providers||{});
+const device=providers.length && providers.every(p=>p==='CUDAExecutionProvider')?'GPU (CUDA)':providers.length?'CPU':'';
+$('controller').textContent=['Unitree G1',s.wbc,device].filter(Boolean).join(' · ');
+$('floorTexture').disabled=typeof s.floor_texture!=='boolean';$('floorTexture').checked=!!s.floor_texture;
+if(!floor){const resp=await fetch('/floor');if(!resp.ok)throw Error();floor=await resp.json();
+ }drawMap(s);
+if(!initialized){pose=[...s.view];birdMode(!!s.bird_view);initialized=true}
+$('state').textContent=states[mode]||mode;
+$('play').disabled=false;$('play').textContent=({walking:'일시정지',paused:'이어서 걷기',done:'다시 걷기',error:'다시 걷기'})[mode]||'보행 시작';
+$('distance').textContent=s.distance.toFixed(2);$('elapsed').textContent=s.sim_s.toFixed(1);$('notice').textContent=s.error||'';
+if(s.ring_stamp!==stamp){await drawFrames();stamp=s.ring_stamp}
+}catch(e){$('state').textContent='다시 연결 중';$('play').disabled=true}finally{setTimeout(poll,85)}}poll();
+</script></body></html>
